@@ -29,6 +29,8 @@ implementation of the 2026 agentic DevOps stack.
 | **Lab 2** | State-saving multi-session memory micro-agent | Bedrock AgentCore + DynamoDB |
 | **Lab 3** | Legacy Java servlet → AWS Lambda automated rewrite | AWS Transform Custom (ATX) |
 
+![Overall System Architecture](docs/images/architecture-overview.png)
+
 ---
 
 ## 🗂️ Repository Structure

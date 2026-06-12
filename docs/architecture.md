@@ -2,6 +2,10 @@
 
 Visual architecture diagrams for all three labs.
 
+## Overall System Architecture
+
+![Overall System Architecture](images/architecture-overview.png)
+
 ---
 
 ## Lab 1 — Kiro Spec-Driven Pre-Commit Workflow
