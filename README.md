@@ -214,7 +214,7 @@ MIT — see [LICENSE](LICENSE).
 ## 👤 Author
 
 **Binod Prasad Joshi**  
-2x AWS Certified | AWS Solution Architect-Associate | AWS Cloud Practitioner | DevOps Consultant @ One Cloud Utopia
+2x AWS Certified | AWS Solution Architect-Associate | AWS Cloud Practitioner | DevOps/Cloud Consultant
 
 GitHub: [@Binod231](https://github.com/Binod231)
 
