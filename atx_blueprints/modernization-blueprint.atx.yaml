@@ -1,0 +1,146 @@
+# =============================================================================
+# AWS Transform Custom (ATX) — Modernization Blueprint
+# =============================================================================
+# Purpose  : Automatically rewrites legacy Java EJB/Servlet code into
+#            modern, serverless AWS Lambda handlers using AST-level transforms.
+#
+# Author   : Binod Prasad Joshi
+# Lab      : Part 2 — AWS Agentic DevOps Hands-On (Lab 3)
+# Blog     : https://github.com/Binod231/aws-agentic-devops-labs-
+#
+# Usage:
+#   atx custom def exec \
+#     --project-path ./legacy-billing-service \
+#     --strategy-blueprint ./atx_blueprints/modernization-blueprint.atx.yaml \
+#     --execute-pipelines \
+#     --auto-fix-compilation-errors
+# =============================================================================
+
+version: "2026.4"
+blueprintId: "servlet-to-lambda-native-rewrite"
+
+# ---------------------------------------------------------------------------
+# Engine Configuration
+# ---------------------------------------------------------------------------
+engineSpec:
+  minAtxVersion: "1.2.0"
+  executionPipeline: "strict-ast-rewrite"
+  parallelTransformations: true
+  compilationVerification: true       # Compile after each rule to catch errors early
+  rollbackOnFailure: true             # Restore original file if any transform fails
+
+# ---------------------------------------------------------------------------
+# AST Mapping — Source to Target Root Node
+# ---------------------------------------------------------------------------
+astMappingContext:
+  sourceRootNode: "javax.servlet.http.HttpServlet"
+  targetRootNode: "com.amazonaws.services.lambda.runtime.RequestHandler"
+
+# ---------------------------------------------------------------------------
+# Transformation Rules
+# ---------------------------------------------------------------------------
+transformationRules:
+
+  # Rule 1 — Rewrite HTTP servlet lifecycle method to Lambda handler
+  - id: "rewrite-lifecycle-methods"
+    description: >
+      Converts the legacy HttpServlet.doPost method signature to the AWS Lambda
+      RequestHandler.handleRequest signature. This is the core structural rewrite
+      that removes the servlet container dependency entirely.
+    type: "MethodSignatureRestructuring"
+    targetNodeCriteria:
+      methodName: "doPost"
+      accessModifier: "public"
+      parameterTypes:
+        - "javax.servlet.http.HttpServletRequest"
+        - "javax.servlet.http.HttpServletResponse"
+    rewritePattern:
+      accessModifier: "public"
+      returnType: "com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent"
+      methodName: "handleRequest"
+      parameterTypes:
+        - "com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent"
+        - "com.amazonaws.services.lambda.runtime.Context"
+    importReplacements:
+      remove:
+        - "javax.servlet.http.*"
+        - "javax.servlet.*"
+      add:
+        - "com.amazonaws.services.lambda.runtime.Context"
+        - "com.amazonaws.services.lambda.runtime.RequestHandler"
+        - "com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent"
+        - "com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent"
+
+  # Rule 2 — Inject CloudWatch structured logger into Spring components
+  - id: "inject-cloudwatch-logger"
+    description: >
+      Finds every class annotated with @Component (or @Service, @Repository) and
+      injects an AWS Lambda LambdaLogger field. This replaces legacy Log4j/SLF4J
+      dependencies with the native Lambda logging interface.
+    type: "FieldInjection"
+    targetClassCriteria:
+      hasAnnotation:
+        - "org.springframework.stereotype.Component"
+        - "org.springframework.stereotype.Service"
+        - "org.springframework.stereotype.Repository"
+    injectionPayload:
+      annotation: "@Autowired"
+      statement: "private com.amazonaws.services.lambda.runtime.LambdaLogger logger;"
+    importAdditions:
+      - "com.amazonaws.services.lambda.runtime.LambdaLogger"
+    importRemovals:
+      - "org.slf4j.Logger"
+      - "org.slf4j.LoggerFactory"
+      - "org.apache.logging.log4j.*"
+
+  # Rule 3 — Replace HttpServletResponse.setStatus with APIGatewayProxyResponseEvent builder
+  - id: "rewrite-response-construction"
+    description: >
+      Converts legacy HttpServletResponse status setting (response.setStatus(200))
+      into the APIGatewayProxyResponseEvent builder pattern required by Lambda.
+    type: "StatementRewrite"
+    targetPattern:
+      expression: "response\\.setStatus\\(\\d+\\)"
+    rewriteTemplate: |
+      return new APIGatewayProxyResponseEvent()
+          .withStatusCode(${STATUS_CODE})
+          .withHeaders(Map.of("Content-Type", "application/json"))
+          .withBody(responseBody);
+
+  # Rule 4 — Remove EJB container annotations
+  - id: "remove-ejb-annotations"
+    description: >
+      Strips all EJB container-lifecycle annotations (@Stateless, @Stateful,
+      @MessageDriven, @EJB) that have no equivalent in the serverless model.
+    type: "AnnotationRemoval"
+    targetAnnotations:
+      - "javax.ejb.Stateless"
+      - "javax.ejb.Stateful"
+      - "javax.ejb.MessageDriven"
+      - "javax.ejb.EJB"
+    importRemovals:
+      - "javax.ejb.*"
+
+# ---------------------------------------------------------------------------
+# Post-Transform Verification Pipeline
+# ---------------------------------------------------------------------------
+verificationPipeline:
+  steps:
+    - name: "compile-check"
+      command: "mvn compile -q"
+      failureBehavior: "rollback-and-report"
+    - name: "unit-tests"
+      command: "mvn test -q"
+      failureBehavior: "warn-and-continue"
+    - name: "lambda-packaging"
+      command: "mvn package -q -DskipTests"
+      failureBehavior: "warn-and-continue"
+
+# ---------------------------------------------------------------------------
+# Reporting
+# ---------------------------------------------------------------------------
+reporting:
+  outputFormat: "json"
+  outputPath: "./atx-transform-report.json"
+  includeFileDiff: true
+  includeMigrationSummary: true

@@ -1,0 +1,37 @@
+{
+  "hookVersion": "2026.1.0",
+  "meta": {
+    "name": "IAM Least-Privilege Verification",
+    "description": "Enforces strict security boundaries on newly written AWS infrastructure code. Blocks any commit containing wildcard IAM Action or Resource definitions.",
+    "author": "Binod Prasad Joshi",
+    "tags": ["security", "iam", "compliance", "pre-commit"]
+  },
+  "lifecycle": {
+    "stage": "pre-commit",
+    "trigger": "on-file-change",
+    "pattern": "**/*.tf|**/*.json|**/template.yaml|**/cloudformation/*.yaml"
+  },
+  "action": {
+    "type": "autonomousAgentScan",
+    "engine": "claude-3-5-sonnet-v2",
+    "parameters": {
+      "strictMode": true,
+      "maxAgentRetries": 3,
+      "failureMode": "block-and-rewrite",
+      "steeringReferences": [
+        "#[[file:.kiro/steering/security-policy.md]]"
+      ]
+    },
+    "instructions": "Scan all modified infrastructure files. If you find a wildcard ('*') inside an IAM 'Action' or 'Resource' block, block the commit. Rewrite the code using explicit, least-privilege permissions based on the actual services being accessed. Automatically run unit tests after rewriting to confirm nothing breaks. Log every finding with the file path, line number, and the rewritten replacement."
+  },
+  "notifications": {
+    "onBlock": {
+      "level": "error",
+      "message": "🚫 Commit blocked: Wildcard IAM permission detected. The agent has suggested a fix. Review the rewrite and recommit."
+    },
+    "onPass": {
+      "level": "info",
+      "message": "✅ IAM policy scan passed. All permissions are least-privilege compliant."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# AWS Bedrock AgentCore Runtime Dependencies
+# Pin exact versions for deterministic, reproducible builds.
+# Last updated: 2026-06-12
+
+# ----- AWS AgentCore SDK -----
+bedrock-agentcore==1.0.0          # Core AgentCore runtime and memory bridge
+strands-agents==0.4.2             # MicroAgent execution framework
+
+# ----- AWS SDK -----
+boto3==1.34.100                   # AWS SDK — DynamoDB, CloudWatch, etc.
+botocore==1.34.100                # Low-level AWS client (pinned with boto3)
+
+# ----- Utilities -----
+pydantic==2.7.1                   # Data validation and request schema parsing
+python-dotenv==1.0.1              # Load environment variables from .env files
+tenacity==8.3.0                   # Retry logic for transient AWS API errors
+
+# ----- Observability -----
+aws-lambda-powertools==2.40.1     # Structured logging, tracing, metrics for Lambda

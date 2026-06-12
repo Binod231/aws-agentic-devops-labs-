@@ -1,0 +1,46 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# AWS / Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+.aws/
+
+# ATX output
+atx-transform-report.json
+
+# Environment files — never commit secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+logs/

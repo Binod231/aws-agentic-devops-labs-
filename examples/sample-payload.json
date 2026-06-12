@@ -1,0 +1,63 @@
+{
+  "_comment": "Sample API request payloads for the AgentCore /process-order endpoint",
+
+  "examples": [
+    {
+      "name": "New session — EU origin",
+      "description": "First request from a new user in the EU region. No sessionId means AgentCore creates a new one.",
+      "request": {
+        "message": "Check stock levels for SKU-EU-4421 and notify if below 50 units.",
+        "origin_country": "EU",
+        "version_id": "1.0.4"
+      },
+      "expected_response": {
+        "status": "SUCCESS",
+        "sessionId": "<generated-uuid>",
+        "agentReply": "Stock level for SKU-EU-4421 is currently 38 units — below your threshold of 50. Reorder notification has been queued."
+      }
+    },
+    {
+      "name": "Existing session — US origin",
+      "description": "Returning user with an existing sessionId. AgentCore loads their preferences from DynamoDB.",
+      "request": {
+        "sessionId": "usr-us-west-a1b2c3d4",
+        "message": "Reorder SKU-US-9988 and apply my standard bulk discount.",
+        "origin_country": "US",
+        "version_id": "2.1.0"
+      },
+      "expected_response": {
+        "status": "SUCCESS",
+        "sessionId": "usr-us-west-a1b2c3d4",
+        "agentReply": "Reorder placed for SKU-US-9988 with your 15% bulk discount applied. Estimated arrival: 3 business days."
+      }
+    },
+    {
+      "name": "Validation failure — bad version_id",
+      "description": "Payload with an invalid version_id (not semantic versioning). Should return HTTP 422.",
+      "request": {
+        "message": "Update stock count for SKU-123",
+        "origin_country": "US",
+        "version_id": "v2-beta"
+      },
+      "expected_response": {
+        "status": "ERROR",
+        "httpStatus": 422,
+        "agentReply": "Validation failed: 'version_id' must follow Semantic Versioning (e.g., 1.0.4). Received: 'v2-beta'."
+      }
+    },
+    {
+      "name": "Routing failure — unknown country",
+      "description": "Payload with unrecognized origin_country. Should return HTTP 400.",
+      "request": {
+        "message": "Check inventory",
+        "origin_country": "APAC",
+        "version_id": "1.0.0"
+      },
+      "expected_response": {
+        "status": "ERROR",
+        "httpStatus": 400,
+        "agentReply": "Routing failed: 'origin_country' value 'APAC' is not supported. Supported values: EU, US."
+      }
+    }
+  ]
+}
