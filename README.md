@@ -1,7 +1,4 @@
-# 🚀 AWS Agentic DevOps Labs
-
-> **Part 2 Hands-On Lab** — Implementing AWS Kiro Specs, AgentCore Memory, and ATX Rewrites  
-> A reference implementation for the **2026 Agentic DevOps Stack**.
+# 🚀 Part 2: Hands-On with AWS Kiro, AgentCore, and Transform — Building the 2026 Agentic DevOps Stack
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![AWS](https://img.shields.io/badge/AWS-Bedrock%20AgentCore-orange?logo=amazon-aws)](https://aws.amazon.com/bedrock/)
@@ -216,7 +213,9 @@ MIT — see [LICENSE](LICENSE).
 
 ## 👤 Author
 
-**Binod Prasad Joshi** — AWS Community Builder | Agentic DevOps Advocate  
+**Binod Prasad Joshi**  
+2x AWS Certified | AWS Solution Architect-Associate | AWS Cloud Practitioner | DevOps Consultant @ One Cloud Utopia
+
 GitHub: [@Binod231](https://github.com/Binod231)
 
 ---
