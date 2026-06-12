@@ -1,7 +1,7 @@
 # 🚀 AWS Agentic DevOps Labs
 
 > **Part 2 Hands-On Lab** — Implementing AWS Kiro Specs, AgentCore Memory, and ATX Rewrites  
-> A production-ready reference implementation for the **2026 Agentic DevOps Stack**.
+> A reference implementation for the **2026 Agentic DevOps Stack**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![AWS](https://img.shields.io/badge/AWS-Bedrock%20AgentCore-orange?logo=amazon-aws)](https://aws.amazon.com/bedrock/)
@@ -10,15 +10,22 @@
 
 ---
 
-## 📖 What This Is
+## 📖 About
 
-This repository is the companion code for the blog post **"Part 2: Hands-On Lab—Implementing AWS Kiro Specs, AgentCore Memory, and ATX Rewrites"**.
+Companion code for the blog post **"Part 2: Hands-On Lab — Implementing AWS Kiro Specs, AgentCore Memory, and ATX Rewrites"**.
 
-It covers three real, working labs that turn AI from an erratic assistant into a **highly governed engineering asset**:
+We are skipping the slide decks. We are opening our terminals and building a real, working
+implementation of the 2026 agentic DevOps stack.
+
+> *"Builders want predictable, secure code, not random guesses from an LLM."*
+
+---
+
+## 🧪 What's Inside
 
 | Lab | What You Build | Key Technology |
 |-----|---------------|----------------|
-| **Lab 1** | Deterministic spec-driven pipeline with pre-commit guardrails | AWS Kiro + EARS Syntax |
+| **Lab 1** | Deterministic spec-driven pipeline + pre-commit IAM guardrail | AWS Kiro + EARS Syntax |
 | **Lab 2** | State-saving multi-session memory micro-agent | Bedrock AgentCore + DynamoDB |
 | **Lab 3** | Legacy Java servlet → AWS Lambda automated rewrite | AWS Transform Custom (ATX) |
 
@@ -31,7 +38,7 @@ aws-agentic-devops-labs/
 │
 ├── .kiro/
 │   ├── hooks/
-│   │   └── pre-commit-guardrail.kiro.hook   ← Kiro Pre-Commit Security Hook
+│   │   └── pre-commit-guardrail.kiro.hook    ← Kiro Pre-Commit Security Hook
 │   └── steering/
 │       └── security-policy.md               ← IAM Least-Privilege Policy Rules
 │
@@ -46,20 +53,20 @@ aws-agentic-devops-labs/
 │   └── requirements.md                      ← EARS Specification (Kiro-compatible)
 │
 ├── docs/
-│   ├── architecture.md                      ← System architecture overview
-│   ├── lab1-kiro-specs.md                   ← Lab 1 deep-dive guide
-│   ├── lab2-agentcore-memory.md             ← Lab 2 deep-dive guide
-│   └── lab3-atx-rewrites.md                 ← Lab 3 deep-dive guide
+│   ├── architecture.md                      ← System architecture diagrams
+│   ├── lab1-kiro-specs.md                   ← Lab 1 step-by-step guide
+│   ├── lab2-agentcore-memory.md             ← Lab 2 step-by-step guide
+│   └── lab3-atx-rewrites.md                 ← Lab 3 step-by-step guide
 │
 ├── examples/
-│   ├── sample-payload.json                  ← Example API request payload
-│   └── legacy-servlet-example/
-│       └── BillingServlet.java              ← Sample legacy Java code to transform
+│   ├── sample-payload.json                  ← Example API request payloads
+│   └── legacy-billing-service/
+│       └── BillingServlet.java              ← Legacy Java code for ATX demo
 │
-├── CONTRIBUTING.md                          ← How to contribute
-├── CHANGELOG.md                             ← Version history
-├── LICENSE                                  ← MIT License
-└── README.md                                ← You are here
+├── CONTRIBUTING.md
+├── CHANGELOG.md
+├── LICENSE
+└── README.md
 ```
 
 ---
@@ -68,128 +75,144 @@ aws-agentic-devops-labs/
 
 ### Prerequisites
 
-- AWS CLI configured with appropriate permissions
+- AWS CLI configured (`aws configure`)
 - Python 3.11+
-- AWS Kiro IDE extension installed
-- Java 11+ (for Lab 3 legacy code example)
+- AWS Kiro IDE extension
+- Java 11+ (for Lab 3 only)
 
-### 1. Clone the Repository
+### Clone and Set Up
 
 ```bash
 git clone https://github.com/Binod231/aws-agentic-devops-labs-.git
 cd aws-agentic-devops-labs-
-```
 
-### 2. Set Up the Python Environment
-
-```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r agentcore_runtime/requirements.txt
 ```
 
-### 3. Run the Labs
-
-Jump directly to the lab you want:
-
-- **[Lab 1 →](docs/lab1-kiro-specs.md)** Write your first deterministic spec
-- **[Lab 2 →](docs/lab2-agentcore-memory.md)** Build a memory-persistent agent
-- **[Lab 3 →](docs/lab3-atx-rewrites.md)** Modernize legacy code with ATX
-
 ---
 
-## 🧪 Labs Overview
+## Lab 1 — Deterministic Specs with AWS Kiro
 
-### Lab 1 — Deterministic Specs with AWS Kiro
+AWS Kiro forces every agent action to be traceable back to an immutable EARS specification.
 
-AWS Kiro forces every agent action to be traceable back to an immutable **EARS specification**:
-
+**Core EARS pattern:**
 ```
 WHEN [Trigger Event] THE SYSTEM SHALL [Expected Result]
 ```
 
-The `specs/requirements.md` file in this repo defines a Multi-Region EventBridge pipeline with explicit routing rules for EU and US traffic, plus validation guardrails.
+The `specs/requirements.md` file defines a Multi-Region EventBridge pipeline — payload
+validation with HTTP 422 on failure, and compliance-based routing to `eu-west-1` or
+`us-east-1` based on `origin_country`.
 
-The `.kiro/hooks/pre-commit-guardrail.kiro.hook` embeds an autonomous security agent directly into your Git workflow — blocking any commit that contains wildcard IAM policies.
+The `.kiro/hooks/pre-commit-guardrail.kiro.hook` embeds Claude 3.5 Sonnet v2 directly
+into your Git workflow. Any commit touching `*.tf`, `*.json`, or `template.yaml` is
+automatically scanned. Wildcard IAM policies (`"Action": "*"`) are blocked and rewritten
+before they can reach your AWS account.
 
-### Lab 2 — Multi-Session Memory with Bedrock AgentCore
+→ **[Full Lab 1 Guide](docs/lab1-kiro-specs.md)**
 
-`agentcore_runtime/app_agent.py` shows how to build an inventory micro-agent that:
+---
 
-- Persists long-term user context in **DynamoDB** across separate API sessions
-- Loads historical preferences before every agent execution
-- Saves newly discovered facts back to memory after each run
-- Deploys as a containerized **AWS Fargate** microservice via `agentcore launch`
+## Lab 2 — Multi-Session Memory with Bedrock AgentCore
 
-### Lab 3 — Legacy Code Modernization with ATX
+`agentcore_runtime/app_agent.py` implements the five-step memory pattern:
 
-`atx_blueprints/modernization-blueprint.atx.yaml` is a structural rewrite blueprint that:
+```
+1. Load existing session context from DynamoDB
+2. Initialize MicroAgent with historical preferences
+3. Execute the warehouse task in deterministic mode
+4. If new facts discovered → append to long-term memory
+5. Atomically save context back to DynamoDB
+```
 
-- Reads your source directory's **Abstract Syntax Tree (AST)**
-- Rewrites `javax.servlet.http.HttpServlet.doPost` → `AWS Lambda handleRequest`
-- Injects CloudWatch logger fields automatically into Spring components
-- Runs compilation verification after every transformation step
+**Deploy to AWS Fargate:**
+
+```bash
+# Analyze your code configuration and set up target Fargate container files
+agentcore configure --entrypoint app_agent.py --runtime container-fargate
+
+# Build the stack and launch the active cloud runtime infrastructure
+agentcore launch --stack-name OrderProcessorAgentStack --environment production
+```
+
+→ **[Full Lab 2 Guide](docs/lab2-agentcore-memory.md)**
+
+---
+
+## Lab 3 — Legacy Code Modernization with ATX
+
+`atx_blueprints/modernization-blueprint.atx.yaml` rewrites Java EJB servlets into Lambda handlers:
+
+- `rewrite-lifecycle-methods` — `doPost(HttpServletRequest, HttpServletResponse)` → `handleRequest(APIGatewayProxyRequestEvent, Context)`
+- `inject-cloudwatch-logger` — replaces SLF4J with `LambdaLogger` via `@Autowired` injection
+
+**Run the transformation:**
+
+```bash
+# Run the transformation blueprint and compile the code immediately to verify changes
+atx custom def exec \
+  --project-path ./legacy-billing-service \
+  --strategy-blueprint ./atx_blueprints/modernization-blueprint.atx.yaml \
+  --execute-pipelines \
+  --auto-fix-compilation-errors
+```
+
+→ **[Full Lab 3 Guide](docs/lab3-atx-rewrites.md)**
 
 ---
 
 ## 🏗️ Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Developer Workflow                        │
-│                                                             │
-│  Code Change → Kiro Pre-Commit Hook → IAM Policy Scan      │
-│       ↓               ↓                      ↓             │
-│  EARS Spec     Autonomous Agent Scan    Block / Rewrite     │
-└─────────────────────────────────────────────────────────────┘
+Developer Workflow (Lab 1)
+──────────────────────────
+Code Change → git commit → Kiro Pre-Commit Hook → IAM Scan → Block/Pass
 
-┌─────────────────────────────────────────────────────────────┐
-│                   AgentCore Runtime                         │
-│                                                             │
-│  API Request → Load Memory (DynamoDB) → MicroAgent Exec    │
-│       ↓               ↓                      ↓             │
-│  sessionId    Historical Context         Save New Facts     │
-└─────────────────────────────────────────────────────────────┘
+AgentCore Runtime (Lab 2)
+──────────────────────────
+API Request → Load DynamoDB Context → MicroAgent Execute → Save New Facts → Response
 
-┌─────────────────────────────────────────────────────────────┐
-│                    ATX Transform Engine                     │
-│                                                             │
-│  Legacy Java → AST Parser → Rule Matching → Code Rewrite   │
-│       ↓            ↓             ↓               ↓         │
-│  Servlet      Syntax Tree   Blueprint YAML   Lambda Handler │
-└─────────────────────────────────────────────────────────────┘
+ATX Transform Pipeline (Lab 3)
+──────────────────────────────
+Legacy Java → AST Parse → Blueprint Rules → Code Rewrite → Compile Verify → Lambda Handler
 ```
+
+→ **[Full Architecture Diagrams](docs/architecture.md)**
+
+---
+
+## 💬 Discussion
+
+From the blog:
+
+> *"Are you focusing on building local spec-driven guardrails first, or are you prioritizing
+> cleaning up legacy systems on your team using ATX blueprints?"*
+
+Share your answer in [GitHub Discussions](https://github.com/Binod231/aws-agentic-devops-labs-/discussions)
+or in the comments on the blog post.
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome and encouraged. This repo is designed to be a community reference implementation.
-
-See **[CONTRIBUTING.md](CONTRIBUTING.md)** for guidelines on:
-- Adding new lab examples
-- Improving ATX blueprints
-- Adding new EARS spec patterns
-- Fixing bugs or improving documentation
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on adding
+new lab examples, EARS patterns, ATX blueprints, and documentation improvements.
 
 ---
 
 ## 📄 License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).
 
 ---
 
 ## 👤 Author
 
-**Binod Prasad Joshi**  
-AWS Community Builder | Agentic DevOps Advocate
-
-- Blog: [Part 2 — AWS Agentic DevOps Hands-On Lab](#)
-- GitHub: [@Binod231](https://github.com/Binod231)
+**Binod Prasad Joshi** — AWS Community Builder | Agentic DevOps Advocate  
+GitHub: [@Binod231](https://github.com/Binod231)
 
 ---
 
-## ⭐ If This Helped You
-
-Star this repo and share it with your team. The goal is to make spec-driven, governed AI development the new default for every engineering team.
+⭐ Star this repo if it helped you, and share it with your team.

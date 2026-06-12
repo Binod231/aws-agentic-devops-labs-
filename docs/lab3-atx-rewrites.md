@@ -1,116 +1,107 @@
 # Lab 3 — Modernizing Legacy Apps with AWS Transform Custom (ATX)
 
+> From the blog: *"When converting messy legacy code (like old Java EJB frameworks) into modern
+> serverless code, regular text search-and-replace fails completely. AWS Transform Custom (ATX) reads
+> your source code directory, maps the structural tree (Abstract Syntax Tree, or AST), and swaps out
+> old code nodes for modern AWS patterns automatically."*
+
 ## What You'll Build
 
-An automated pipeline that rewrites a legacy Java EJB servlet codebase into
-modern AWS Lambda handlers using Abstract Syntax Tree (AST) transformations —
-no manual search-and-replace required.
-
-## Why This Matters
-
-Find-and-replace fails on structural code patterns. ATX reads the actual syntax
-tree, understands what the code *means*, and applies surgical rewrites at the
-AST node level. The result compiles, passes tests, and runs on Lambda — automatically.
+An automated pipeline that rewrites a legacy Java servlet codebase into
+modern AWS Lambda handlers — no manual find-and-replace required.
 
 ---
 
-## Step 1: Understand the Legacy Problem
+## Step 1: Define Your Structural Rewrite Blueprint
 
-Open `examples/legacy-servlet-example/BillingServlet.java`.
+Create a file named `modernization-blueprint.atx.yaml`. This blueprint tells the ATX engine
+exactly how to dismantle a bulky, legacy Java servlet method and rewrite it into a clean,
+modern AWS Lambda handler.
 
-Problems with this pattern:
-- `@Stateless` EJB annotation requires a Java EE container (JBoss, WebSphere)
-- `HttpServlet` requires Tomcat or similar — can't run on Lambda
-- SLF4J logger adds unnecessary classpath dependencies
-- `HttpServletResponse.setStatus()` has no equivalent in Lambda's event model
-- Scaling requires manual EC2 instance management
+```yaml
+version: "2026.4"
+blueprintId: "servlet-to-lambda-native-rewrite"
+
+engineSpec:
+  minAtxVersion: "1.2.0"
+  executionPipeline: "strict-ast-rewrite"
+
+astMappingContext:
+  sourceRootNode: "javax.servlet.http.HttpServlet"
+  targetRootNode: "com.amazonaws.services.lambda.runtime.RequestHandler"
+
+transformationRules:
+  - id: "rewrite-lifecycle-methods"
+    type: "MethodSignatureRestructuring"
+    targetNodeCriteria:
+      methodName: "doPost"
+      accessModifier: "public"
+      parameterTypes:
+        - "javax.servlet.http.HttpServletRequest"
+        - "javax.servlet.http.HttpServletResponse"
+    rewritePattern:
+      accessModifier: "public"
+      returnType: "com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent"
+      methodName: "handleRequest"
+      parameterTypes:
+        - "com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent"
+        - "com.amazonaws.services.lambda.runtime.Context"
+
+  - id: "inject-cloudwatch-logger"
+    type: "FieldInjection"
+    targetClassCriteria:
+      hasAnnotation: "org.springframework.stereotype.Component"
+    injectionPayload:
+      annotation: "@Autowired"
+      statement: "private com.amazonaws.services.lambda.runtime.LambdaLogger logger;"
+```
+
+The ready-to-use file is at `atx_blueprints/modernization-blueprint.atx.yaml` in this repo.
 
 ---
 
-## Step 2: Review the Blueprint
+## Step 2: Run the Transformation Campaign
 
-Open `atx_blueprints/modernization-blueprint.atx.yaml`. The four transformation rules:
-
-| Rule ID | What It Does |
-|---------|-------------|
-| `rewrite-lifecycle-methods` | `doPost(HttpServletRequest, HttpServletResponse)` → `handleRequest(APIGatewayProxyRequestEvent, Context)` |
-| `inject-cloudwatch-logger` | Replaces SLF4J `Logger` with `LambdaLogger` via `@Autowired` injection |
-| `rewrite-response-construction` | `response.setStatus(200)` → `new APIGatewayProxyResponseEvent().withStatusCode(200)` |
-| `remove-ejb-annotations` | Strips `@Stateless`, `@Stateful`, `@MessageDriven`, `@EJB` |
-
-Each rule targets specific AST node criteria — not text patterns. This means it
-works correctly even if the original code is formatted differently.
-
----
-
-## Step 3: Run the Transformation
+Execute the transformation engine directly against your technical debt repository from the command line:
 
 ```bash
+# Run the transformation blueprint and compile the code immediately to verify changes
 atx custom def exec \
-  --project-path ./examples/legacy-servlet-example \
+  --project-path ./legacy-billing-service \
   --strategy-blueprint ./atx_blueprints/modernization-blueprint.atx.yaml \
   --execute-pipelines \
   --auto-fix-compilation-errors
 ```
 
-What happens:
-1. ATX parses your Java files into an AST
-2. Each blueprint rule scans the tree for matching nodes
-3. Matching nodes are rewritten according to the `rewritePattern`
-4. Imports are updated automatically
-5. The verification pipeline compiles and tests the result
-6. A report is written to `atx-transform-report.json`
+The `examples/legacy-billing-service/BillingServlet.java` file in this repo is a representative
+example of the legacy code that this command targets.
 
 ---
 
-## Step 4: Review the Output
+## What the Two Rules Do
 
-After the transform, `BillingServlet.java` becomes `BillingLambda.java` with:
-
-```java
-// AFTER ATX Transform — clean Lambda handler
-public class BillingLambda implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
-
-    @Autowired
-    private LambdaLogger logger;
-
-    @Override
-    public APIGatewayProxyResponseEvent handleRequest(
-            APIGatewayProxyRequestEvent event,
-            Context context) {
-
-        logger.log("Processing billing request");
-
-        // ... same business logic, no servlet container needed
-        
-        return new APIGatewayProxyResponseEvent()
-            .withStatusCode(200)
-            .withHeaders(Map.of("Content-Type", "application/json"))
-            .withBody("{\"status\": \"charged\"}");
-    }
-}
-```
+| Rule ID | Type | What It Transforms |
+|---------|------|--------------------|
+| `rewrite-lifecycle-methods` | `MethodSignatureRestructuring` | `doPost(HttpServletRequest, HttpServletResponse)` → `handleRequest(APIGatewayProxyRequestEvent, Context)` |
+| `inject-cloudwatch-logger` | `FieldInjection` | Injects `LambdaLogger` field into every `@Component` class |
 
 ---
 
-## Step 5: Deploy the Transformed Lambda
+## Try It Yourself
+
+Point the blueprint at any legacy servlet project in your organization:
 
 ```bash
-# Package with Maven (generated by ATX)
-mvn package -q
-
-# Deploy to Lambda
-aws lambda update-function-code \
-  --function-name BillingProcessor \
-  --zip-file fileb://target/billing-lambda.jar \
-  --region us-east-1
+atx custom def exec \
+  --project-path ./your-legacy-service \
+  --strategy-blueprint ./atx_blueprints/modernization-blueprint.atx.yaml \
+  --execute-pipelines \
+  --auto-fix-compilation-errors
 ```
 
 ---
 
-## Key Takeaways
+## Key Takeaway
 
-- AST-level rewrites are correct by construction — they understand code structure, not just text
-- `compilationVerification: true` and `rollbackOnFailure: true` make the pipeline safe to run on production codebases
-- The blueprint YAML is reusable — apply it to any legacy servlet project in your organization
-- `parallelTransformations: true` speeds up large repositories significantly
+AST-level rewrites are correct by construction — they understand code structure, not text patterns.
+The same blueprint YAML is reusable across every servlet project in your organization.

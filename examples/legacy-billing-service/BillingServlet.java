@@ -11,7 +11,7 @@
  *
  * Run the transform:
  *   atx custom def exec \
- *     --project-path ./examples/legacy-servlet-example \
+ *     --project-path ./legacy-billing-service \
  *     --strategy-blueprint ./atx_blueprints/modernization-blueprint.atx.yaml \
  *     --execute-pipelines \
  *     --auto-fix-compilation-errors

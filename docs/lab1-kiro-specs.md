@@ -1,21 +1,19 @@
 # Lab 1 — Writing Your First Deterministic Spec with AWS Kiro
 
+> From the blog: *"AWS Kiro doesn't let an AI agent guess what you want. It forces the agent to read
+> an immutable specification file written in EARS (Easy Approach to Requirements Syntax)."*
+
 ## What You'll Build
 
-A Multi-Region EventBridge routing pipeline governed by an EARS specification file,
+A Multi-Region EventBridge routing pipeline governed by an EARS specification,
 with an automated pre-commit agent that blocks insecure IAM policies before they
 ever reach your AWS account.
 
-## Why This Matters
-
-Traditional AI assistants guess what you want. Kiro reads a specification and
-executes against it deterministically. The difference: **predictable, auditable, governed code**.
-
 ---
 
-## Step 1: Understand EARS Syntax
+## The Core Secret of EARS
 
-EARS (Easy Approach to Requirements Syntax) forces every requirement into a machine-readable pattern:
+Every requirement must follow this exact pattern:
 
 ```
 WHEN [Trigger Event] THE SYSTEM SHALL [Expected Result]
@@ -25,72 +23,106 @@ This is the contract between you and the agent. If it's not in the spec, the age
 
 ---
 
-## Step 2: Review the Specification File
+## Step 1: Create the Project Specification File
 
-Open `specs/requirements.md`. You'll see four rules:
+Create a file named `requirements.md` in your project root directory. This tells Kiro
+exactly how to build a regional routing pipeline without drifting off track.
 
-| Rule | Trigger | Expected Result |
-|------|---------|----------------|
-| 1 | JSON payload arrives | Validate `version_id` is semver |
-| 1 (fail) | Validation fails | Block, log to CloudWatch, return 422 |
-| 2 | `origin_country` = EU | Route to `eu-west-1` only |
-| 2 | `origin_country` = US | Route to `us-east-1` only |
-| 3 | Code committed | Scan IAM policies for wildcards |
-| 4 | Agent processes request | Load DynamoDB memory first |
+```markdown
+# Module: Multi-Region Event Bridge Pipeline
+
+## Functional Specifications (EARS Syntax)
+
+### Rule 1: Payload Validation
+
+* **Trigger & Action:** WHEN a new JSON payload arrives via the REST API,
+  THE SYSTEM SHALL verify that the `version_id` field uses correct Semantic
+  Versioning (e.g., 1.0.4).
+
+* **Failure Exception:** WHEN the validation fails, THE SYSTEM SHALL block
+  the request, log a warning to CloudWatch, and return an HTTP 422 error code.
+
+### Rule 2: Compliance-Based Routing Boundaries
+
+* **Trigger & Action:** WHEN the incoming payload's `origin_country` field
+  equals 'EU', THE SYSTEM SHALL route the traffic exclusively to the `eu-west-1` region.
+
+* **Trigger & Action:** WHEN the incoming payload's `origin_country` field
+  equals 'US', THE SYSTEM SHALL route the traffic exclusively to the `us-east-1` region.
+```
+
+The ready-to-use file is at `specs/requirements.md` in this repo.
 
 ---
 
-## Step 3: Set Up the Pre-Commit Hook
+## Step 2: Configure the Automated Kiro Pre-Commit Hook
 
-The hook file at `.kiro/hooks/pre-commit-guardrail.kiro.hook` is already configured.
-When you run `git commit` on any `.tf`, `.json`, or `template.yaml` file, Kiro:
+To make sure no developer accidentally pushes a wide-open security group or a
+messy IAM policy, we embed an agent directly into the Git workflow using a `.kiro.hook` file.
 
-1. Triggers Claude 3.5 Sonnet v2 to scan the diff
-2. Checks every IAM statement for wildcard `Action` or `Resource`
-3. If found: **blocks the commit** and rewrites to least-privilege
-4. Runs unit tests to verify the rewrite didn't break anything
+Create a file at `.kiro/hooks/pre-commit-guardrail.kiro.hook`:
 
-**Test it yourself:**
+```json
+{
+  "hookVersion": "2026.1.0",
+  "meta": {
+    "name": "IAM Least-Privilege Verification",
+    "description": "Enforces strict security boundaries on newly written AWS infrastructure code."
+  },
+  "lifecycle": {
+    "stage": "pre-commit",
+    "trigger": "on-file-change",
+    "pattern": "**/*.tf|**/*.json|**/template.yaml"
+  },
+  "action": {
+    "type": "autonomousAgentScan",
+    "engine": "claude-3-5-sonnet-v2",
+    "parameters": {
+      "strictMode": true,
+      "maxAgentRetries": 3,
+      "steeringReferences": [
+        "#[[file:.kiro/steering/security-policy.md]]"
+      ]
+    },
+    "instructions": "Scan all modified infrastructure files. If you find a wildcard ('*') inside an IAM 'Action' or 'Resource' block, block the commit. Rewrite the code using explicit permissions, and automatically run unit tests to confirm everything still passes."
+  }
+}
+```
+
+The ready-to-use file is at `.kiro/hooks/pre-commit-guardrail.kiro.hook` in this repo.
+
+---
+
+## Try It Yourself
+
+**1. Add your own EARS rule** — open `specs/requirements.md` and add:
+
+```markdown
+### Rule 3: Rate Limiting
+
+* **Trigger & Action:** WHEN any single client IP sends more than 100 requests per minute,
+  THE SYSTEM SHALL return HTTP 429 and temporarily block that IP for 60 seconds.
+```
+
+**2. Test the pre-commit hook** — try to commit a file with a wildcard IAM policy:
 
 ```bash
-# Create a deliberately bad IAM policy
+# Create a deliberately insecure IAM policy
 cat > test-policy.json << 'EOF'
 {
   "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": "*",
-    "Resource": "*"
-  }]
+  "Statement": [{ "Effect": "Allow", "Action": "*", "Resource": "*" }]
 }
 EOF
 
 git add test-policy.json
-git commit -m "test: should be blocked"
-# Kiro will block this commit automatically
+git commit -m "test: Kiro should block this"
+# The pre-commit hook fires — commit is blocked and rewritten automatically
 ```
 
 ---
 
-## Step 4: Add Your Own EARS Rule
+## Key Takeaway
 
-Extend `specs/requirements.md` with a new rule:
-
-```markdown
-### Rule 5: Rate Limiting
-
-**Trigger & Action:**
-WHEN any single client IP sends more than 100 requests per minute,
-THE SYSTEM SHALL return HTTP 429 and temporarily block that IP for 60 seconds.
-```
-
-Once this is in the spec, point Kiro at the file and it will generate the
-infrastructure code needed to implement it.
-
----
-
-## Key Takeaways
-
-- EARS specs eliminate ambiguity between what you want and what the agent builds
-- Pre-commit hooks turn security from a review step into an automated guardrail
-- Deterministic spec-driven development makes AI output auditable and predictable
+EARS specs eliminate ambiguity between what you want and what the agent builds.
+Pre-commit hooks turn security from a manual review step into an automated, zero-effort guardrail.

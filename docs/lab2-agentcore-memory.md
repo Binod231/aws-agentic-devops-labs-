@@ -1,27 +1,100 @@
-# Lab 2 — Building Multi-Session Memory with Bedrock AgentCore
+# Lab 2 — Building State-Saving Multi-Session Memory in Bedrock AgentCore
+
+> From the blog: *"Early AI tools suffered from 'amnesia' — as soon as an API call finished, the agent
+> forgot everything about the user. Amazon Bedrock AgentCore fixes this by introducing long-term state
+> saving, allowing agents to remember background context across completely separate tasks."*
 
 ## What You'll Build
 
-An inventory micro-agent that remembers user preferences and behavioral patterns
-across completely separate API sessions using a serverless DynamoDB backend.
-
-## Why This Matters
-
-Without persistent memory, every AI interaction starts from zero. Your agent
-forgets the user's preferred reorder thresholds, discount rules, and supplier
-preferences the moment the API call ends. AgentCore fixes this.
+An inventory micro-agent that remembers previous user interactions
+using a serverless DynamoDB backend.
 
 ---
 
-## Step 1: Prerequisites
+## The Application Code: `app_agent.py`
 
-You need:
-- AWS CLI configured (`aws configure`)
-- A DynamoDB table named `AgentCoreMemoryState` with encryption enabled
-- AgentCore CLI installed (`pip install bedrock-agentcore`)
+```python
+import uuid
+import json
+from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from bedrock_agentcore.memory import PersistentMemoryBridge
+from strands.agent import MicroAgent
+
+# Initialize our AgentCore container application
+app = BedrockAgentCoreApp(name="InventoryAutomationSystem")
+
+# Connect a cloud storage bridge to hold long-term state
+memory_bridge = PersistentMemoryBridge(
+    storage_provider="dynamodb",
+    table_name="AgentCoreMemoryState",
+    encryption_enabled=True
+)
+
+@app.entrypoint(path="/process-order")
+def handle_transaction(payload: dict) -> dict:
+    """
+    Processes warehouse tasks while keeping memory intact across sessions.
+    """
+    # Grab the existing tracking session or create a brand new one
+    session_id = payload.get("sessionId", str(uuid.uuid4()))
+    user_query = payload.get("message")
+
+    # 1. Pull historical memories or rules learned from past conversations
+    active_context = memory_bridge.load_context(session_id=session_id)
+    historical_traits = active_context.get_long_term_memory(key="user_preferences")
+
+    # 2. Spin up the agent with the loaded historical context
+    warehouse_agent = MicroAgent(
+        role="WarehouseAuditor",
+        backstory=f"You adjust item counts in DynamoDB. Remember these user habits: {historical_traits}",
+        deterministic_mode=True
+    )
+
+    # 3. Run the execution step inside the tracked session
+    result = warehouse_agent.execute(prompt=user_query, context=active_context)
+
+    # 4. If the agent learns something new during this step, save it automatically
+    newly_learned_facts = result.metadata.get("discovered_traits")
+    if newly_learned_facts:
+        active_context.append_long_term_memory(key="user_preferences", value=newly_learned_facts)
+
+    # 5. Lock the changes down back into DynamoDB
+    memory_bridge.save_context(session_id=session_id, context=active_context)
+
+    return {
+        "status": "SUCCESS",
+        "sessionId": session_id,
+        "agentReply": str(result.response)
+    }
+```
+
+The ready-to-use file is at `agentcore_runtime/app_agent.py` in this repo.
+
+---
+
+## How to Deploy It from Your Terminal
+
+Run these two commands to package your local script and launch it as an active AWS micro-agent microservice:
 
 ```bash
-# Create the DynamoDB table
+# Analyze your code configuration and set up target Fargate container files
+agentcore configure --entrypoint app_agent.py --runtime container-fargate
+
+# Build the stack and launch the active cloud runtime infrastructure
+agentcore launch --stack-name OrderProcessorAgentStack --environment production
+```
+
+---
+
+## Prerequisites
+
+```bash
+# Install dependencies
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r agentcore_runtime/requirements.txt
+
+# Create the DynamoDB table (one-time setup)
 aws dynamodb create-table \
   --table-name AgentCoreMemoryState \
   --attribute-definitions AttributeName=sessionId,AttributeType=S \
@@ -33,84 +106,27 @@ aws dynamodb create-table \
 
 ---
 
-## Step 2: Review the Agent Code
+## Try It Yourself
 
-Open `agentcore_runtime/app_agent.py`. The five-step flow is:
-
-```
-1. Extract sessionId (or generate a new UUID)
-2. Load historical context from DynamoDB
-3. Initialize MicroAgent with loaded preferences
-4. Execute the task in deterministic mode
-5. Save any newly learned facts back to DynamoDB
-```
-
-The critical design decision: **step 2 happens before the agent thinks, step 5 happens after**.
-This guarantees the agent always has full context and never forgets what it learned.
-
----
-
-## Step 3: Install Dependencies
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r agentcore_runtime/requirements.txt
-```
-
----
-
-## Step 4: Run Locally
-
-```bash
-python3 agentcore_runtime/app_agent.py
-```
-
-This runs a local test payload (defined at the bottom of `app_agent.py`) and
-prints the JSON response. The `sessionId` is fixed to `local-dev-test-001` so
-you can run it multiple times and observe the memory building up.
-
----
-
-## Step 5: Deploy to AWS Fargate
-
-```bash
-# Step 1: Configure the container runtime
-agentcore configure \
-  --entrypoint agentcore_runtime/app_agent.py \
-  --runtime container-fargate
-
-# Step 2: Build and launch the live AWS microservice
-agentcore launch \
-  --stack-name OrderProcessorAgentStack \
-  --environment production
-```
-
-AgentCore generates the Dockerfile, ECR repository, ECS task definition, and
-API Gateway endpoint automatically.
-
----
-
-## Step 6: Test the Deployed Agent
+Build a local memory loop to track background state attributes across separate requests:
 
 ```bash
 # First request — creates a new session
 curl -X POST https://<your-api-gateway-url>/process-order \
   -H "Content-Type: application/json" \
-  -d @examples/sample-payload.json
+  -d '{"message": "Check stock for SKU-4421 and reorder if below 50 units."}'
 
 # Second request — reuse the sessionId from the first response
-# The agent will remember what it learned in session 1
+# The agent now remembers the reorder preference from session 1
 curl -X POST https://<your-api-gateway-url>/process-order \
   -H "Content-Type: application/json" \
-  -d '{"sessionId": "<paste-session-id-here>", "message": "Apply my usual preferences"}'
+  -d '{"sessionId": "<paste-id-here>", "message": "Apply my usual preferences."}'
 ```
 
 ---
 
-## Key Takeaways
+## Key Takeaway
 
-- Long-term memory transforms single-turn AI into a persistent, learning system
-- DynamoDB's atomic writes prevent partial state corruption
-- `deterministic_mode=True` on MicroAgent ensures the same input always produces consistent output
-- Session context is scoped per user — no cross-contamination between sessions
+Long-term memory transforms single-turn AI into a persistent, learning system.
+The five-step pattern (load → think → execute → learn → save) is the foundation
+of every reliable agentic application.
