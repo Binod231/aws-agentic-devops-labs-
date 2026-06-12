@@ -173,21 +173,19 @@ atx custom def exec \
 
 ## 🏗️ Architecture
 
-```
-Developer Workflow (Lab 1)
-──────────────────────────
-Code Change → git commit → Kiro Pre-Commit Hook → IAM Scan → Block/Pass
+**Lab 1 — Kiro Spec-Driven Pre-Commit Workflow**
 
-AgentCore Runtime (Lab 2)
-──────────────────────────
-API Request → Load DynamoDB Context → MicroAgent Execute → Save New Facts → Response
+![Lab 1 Architecture](docs/images/lab1-architecture.png)
 
-ATX Transform Pipeline (Lab 3)
-──────────────────────────────
-Legacy Java → AST Parse → Blueprint Rules → Code Rewrite → Compile Verify → Lambda Handler
-```
+**Lab 2 — AgentCore Multi-Session Memory**
 
-→ **[Full Architecture Diagrams with Images](docs/architecture.md)**
+![Lab 2 Architecture](docs/images/lab2-architecture.png)
+
+**Lab 3 — ATX Legacy Code Modernization**
+
+![Lab 3 Architecture](docs/images/lab3-architecture-updated.png)
+
+→ **[Full Architecture Diagrams](docs/architecture.md)**
 
 ---
 
