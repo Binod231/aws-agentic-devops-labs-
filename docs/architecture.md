@@ -1,122 +1,38 @@
 # System Architecture
 
-This document describes the high-level architecture of the three labs in this repository.
+Visual architecture diagrams for all three labs.
 
 ---
 
-## Lab 1 — Kiro Spec-Driven Development
+## Lab 1 — Kiro Spec-Driven Pre-Commit Workflow
 
-```
-Developer Workflow
-─────────────────
+![Lab 1 Architecture — Kiro Spec-Driven Pre-Commit Workflow](images/lab1-architecture.png)
 
-  Write Code
-      │
-      ▼
-  git commit
-      │
-      ▼
-  ┌─────────────────────────────────────┐
-  │  .kiro/hooks/pre-commit-guardrail   │
-  │  ─────────────────────────────────  │
-  │  Trigger: any *.tf / *.json /       │
-  │           template.yaml change      │
-  │                                     │
-  │  Engine: Claude 3.5 Sonnet v2       │
-  │  Mode:   Strict / Block & Rewrite   │
-  └──────────────┬──────────────────────┘
-                 │
-        ┌────────┴────────┐
-        │                 │
-   IAM wildcard?     No wildcard?
-        │                 │
-        ▼                 ▼
-   BLOCK commit      ✅ Commit passes
-   + auto-rewrite
-   + run tests
-```
+Every `git commit` touching infrastructure files triggers an autonomous Claude 3.5 Sonnet v2 scan.
+Wildcard IAM policies are blocked and rewritten before they reach your AWS account.
 
-**Key files:**
-- `specs/requirements.md` — EARS specification (the source of truth)
-- `.kiro/hooks/pre-commit-guardrail.kiro.hook` — automated enforcement
-- `.kiro/steering/security-policy.md` — agent instructions
+→ [Lab 1 Step-by-Step Guide](lab1-kiro-specs.md)
 
 ---
 
-## Lab 2 — AgentCore Memory Architecture
+## Lab 2 — AgentCore Multi-Session Memory
 
-```
-                       ┌────────────────────────┐
-  HTTP POST            │  AWS Fargate Container  │
-  /process-order  ───► │  agentcore_runtime/     │
-                       │  app_agent.py           │
-                       └──────────┬─────────────┘
-                                  │
-                    ┌─────────────┼─────────────┐
-                    │             │             │
-                    ▼             ▼             ▼
-              Load Context    MicroAgent    Save Context
-                    │         Execute           │
-                    ▼             │             ▼
-             ┌──────────┐        │        ┌──────────┐
-             │ DynamoDB │        │        │ DynamoDB │
-             │ Memory   │◄───────┘        │ Memory   │
-             │ (Read)   │  learned facts  │ (Write)  │
-             └──────────┘                └──────────┘
-```
+![Lab 2 Architecture — AgentCore Multi-Session Memory with DynamoDB](images/lab2-architecture.png)
 
-**Data flow:**
-1. Request arrives → `sessionId` extracted or generated
-2. Load historical `user_preferences` from DynamoDB
-3. MicroAgent runs with loaded context (deterministic mode)
-4. If new facts discovered → append to long-term memory
-5. Atomic save back to DynamoDB
-6. Return `SUCCESS` + `agentReply`
+The five-step memory pattern: load context → initialize agent → execute task → learn new facts → save back to DynamoDB.
+Every session is scoped and encrypted at rest.
+
+→ [Lab 2 Step-by-Step Guide](lab2-agentcore-memory.md)
 
 ---
 
-## Lab 3 — ATX Code Modernization Pipeline
+## Lab 3 — ATX Legacy Code Modernization
 
-```
-  Legacy Java Repository
-          │
-          ▼
-  ┌───────────────────┐
-  │   ATX Engine      │
-  │   AST Parser      │  ← Reads source tree
-  └────────┬──────────┘
-           │
-           ▼
-  ┌───────────────────┐
-  │ Blueprint Rules   │  ← modernization-blueprint.atx.yaml
-  │ ─────────────────│
-  │ Rule 1: Method    │  javax.servlet.doPost → Lambda.handleRequest
-  │ Rule 2: Logger    │  SLF4J → LambdaLogger
-  │ Rule 3: Response  │  setStatus() → APIGatewayProxyResponseEvent
-  │ Rule 4: EJB       │  @Stateless/@EJB → removed
-  └────────┬──────────┘
-           │
-           ▼
-  ┌───────────────────┐
-  │ Verification      │
-  │ ─────────────────│
-  │ mvn compile       │
-  │ mvn test          │
-  │ mvn package       │
-  └────────┬──────────┘
-           │
-           ▼
-  Modern AWS Lambda Handler  🚀
-```
+![Lab 3 Architecture — ATX Transform Pipeline (Updated)](images/lab3-architecture-updated.png)
 
----
+![Lab 3 Architecture — Blueprint Overview](images/lab3-architecture.png)
 
-## Infrastructure Overview
+AST-level transforms rewrite Java EJB servlets into AWS Lambda handlers. The pipeline
+compiles and verifies the result automatically after every rule application.
 
-| Component | Service | Region Strategy |
-|-----------|---------|-----------------|
-| Agent Runtime | AWS Fargate | Multi-region (us-east-1, eu-west-1) |
-| Memory Store | DynamoDB | Regional tables per compliance zone |
-| Logging | CloudWatch Logs | Same region as agent |
-| CI/CD Guard | Kiro Pre-Commit Hook | Developer workstation |
-| Legacy Migration | ATX Engine | One-time migration job |
+→ [Lab 3 Step-by-Step Guide](lab3-atx-rewrites.md)

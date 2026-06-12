@@ -5,6 +5,14 @@
 > your source code directory, maps the structural tree (Abstract Syntax Tree, or AST), and swaps out
 > old code nodes for modern AWS patterns automatically."*
 
+## Architecture
+
+![Lab 3 Architecture — ATX Legacy Code Modernization Pipeline](images/lab3-architecture-updated.png)
+
+> Initial blueprint overview:
+>
+> ![Lab 3 Blueprint Overview](images/lab3-architecture.png)
+
 ## What You'll Build
 
 An automated pipeline that rewrites a legacy Java servlet codebase into

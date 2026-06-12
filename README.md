@@ -95,6 +95,8 @@ pip install -r agentcore_runtime/requirements.txt
 
 ## Lab 1 — Deterministic Specs with AWS Kiro
 
+![Lab 1 Architecture](docs/images/lab1-architecture.png)
+
 AWS Kiro forces every agent action to be traceable back to an immutable EARS specification.
 
 **Core EARS pattern:**
@@ -116,6 +118,8 @@ before they can reach your AWS account.
 ---
 
 ## Lab 2 — Multi-Session Memory with Bedrock AgentCore
+
+![Lab 2 Architecture](docs/images/lab2-architecture.png)
 
 `agentcore_runtime/app_agent.py` implements the five-step memory pattern:
 
@@ -142,6 +146,8 @@ agentcore launch --stack-name OrderProcessorAgentStack --environment production
 ---
 
 ## Lab 3 — Legacy Code Modernization with ATX
+
+![Lab 3 Architecture](docs/images/lab3-architecture-updated.png)
 
 `atx_blueprints/modernization-blueprint.atx.yaml` rewrites Java EJB servlets into Lambda handlers:
 
@@ -179,7 +185,7 @@ ATX Transform Pipeline (Lab 3)
 Legacy Java → AST Parse → Blueprint Rules → Code Rewrite → Compile Verify → Lambda Handler
 ```
 
-→ **[Full Architecture Diagrams](docs/architecture.md)**
+→ **[Full Architecture Diagrams with Images](docs/architecture.md)**
 
 ---
 

@@ -3,6 +3,10 @@
 > From the blog: *"AWS Kiro doesn't let an AI agent guess what you want. It forces the agent to read
 > an immutable specification file written in EARS (Easy Approach to Requirements Syntax)."*
 
+## Architecture
+
+![Lab 1 Architecture — Kiro Spec-Driven Pre-Commit Workflow](images/lab1-architecture.png)
+
 ## What You'll Build
 
 A Multi-Region EventBridge routing pipeline governed by an EARS specification,

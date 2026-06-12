@@ -4,6 +4,10 @@
 > forgot everything about the user. Amazon Bedrock AgentCore fixes this by introducing long-term state
 > saving, allowing agents to remember background context across completely separate tasks."*
 
+## Architecture
+
+![Lab 2 Architecture — AgentCore Multi-Session Memory with DynamoDB](images/lab2-architecture.png)
+
 ## What You'll Build
 
 An inventory micro-agent that remembers previous user interactions
